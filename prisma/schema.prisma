@@ -1,0 +1,251 @@
+// Esquema de datos de la Plataforma de Gestion Judicial y Fideicomisos
+// Ver RFP secciones 2.1 - 2.7 para el detalle funcional de cada modulo.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../packages/shared/src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  ABOGADO
+  ASISTENTE
+}
+
+enum EtapaProcesal {
+  ADMISION
+  PRUEBAS
+  ALEGATOS
+  SENTENCIA
+  EJECUCION
+  SIN_CLASIFICAR
+}
+
+enum TipoDocumento {
+  MEMORIAL
+  TUTELA
+  AUTO
+  PRUEBA
+  NOTIFICACION
+  OTRO
+}
+
+enum TipoAlerta {
+  INADMISION
+  EJECUTORIA
+  TRASLADO
+  INACTIVIDAD
+}
+
+enum CanalAlerta {
+  EMAIL
+  WHATSAPP
+  PUSH
+}
+
+enum EstadoEnvio {
+  PENDIENTE
+  ENVIADO
+  FALLIDO
+}
+
+enum FuentePortal {
+  CONSULTA_UNIFICADA
+  SIGLO_XXI
+  PORTAL_REGIONAL
+  SUPERINTENDENCIA_SOCIEDADES
+  SUPERINTENDENCIA_INDUSTRIA_COMERCIO
+  KORUS
+  MANUAL
+}
+
+enum EstadoImpulso {
+  BORRADOR
+  LISTO
+  ENVIADO
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  role         UserRole @default(ASISTENTE)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  processesOwned Process[] @relation("ProcessOwner")
+  pushSubscriptions PushSubscription[]
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+}
+
+model Client {
+  id        String   @id @default(uuid())
+  fullName  String
+  email     String?
+  phone     String?
+  documentId String? // cedula / NIT
+  s3Prefix  String   // carpeta raiz del cliente en el bucket
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  processes         Process[]
+  fideicomisos      FideicomisoStudy[]
+  emailIntakes      EmailIntake[]
+}
+
+model Despacho {
+  id             String  @id @default(uuid())
+  nombre         String
+  ciudad         String?
+  codigoDespacho String? @unique // codigo extraido del radicado
+  correo         String?
+  telefono       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  processes Process[]
+}
+
+model Process {
+  id              String        @id @default(uuid())
+  radicado        String        @unique // 23 digitos segun RFP
+  clientId        String
+  client          Client        @relation(fields: [clientId], references: [id])
+  despachoId      String?
+  despacho        Despacho?     @relation(fields: [despachoId], references: [id])
+  ciudad          String?
+  etapaProcesal   EtapaProcesal @default(SIN_CLASIFICAR)
+  cuantia         Decimal?      @db.Decimal(18, 2)
+  activo          Boolean       @default(true)
+  s3Prefix        String        // carpeta del proceso dentro del cliente
+  ownerId         String?
+  owner           User?         @relation("ProcessOwner", fields: [ownerId], references: [id])
+  ultimaActuacion DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  events    ProcessEvent[]
+  documents ProcessDocument[]
+  alerts    Alert[]
+  impulsos  ImpulsoDraft[]
+
+  @@index([despachoId])
+  @@index([activo])
+}
+
+model ProcessEvent {
+  id          String       @id @default(uuid())
+  processId   String
+  process     Process      @relation(fields: [processId], references: [id])
+  fecha       DateTime
+  descripcion String       @db.Text
+  fuente      FuentePortal @default(MANUAL)
+  hashDedupe  String       // hash(fecha+descripcion) para evitar duplicados de scraping
+  createdAt   DateTime     @default(now())
+
+  alerts Alert[]
+
+  @@unique([processId, hashDedupe])
+  @@index([processId, fecha])
+}
+
+model ProcessDocument {
+  id        String        @id @default(uuid())
+  processId String
+  process   Process       @relation(fields: [processId], references: [id])
+  tipo      TipoDocumento
+  s3Key     String
+  fileName  String
+  mimeType  String?
+  sizeBytes Int?
+  uploadedAt DateTime     @default(now())
+
+  @@index([processId, tipo])
+}
+
+model Alert {
+  id            String      @id @default(uuid())
+  processId     String
+  process       Process     @relation(fields: [processId], references: [id])
+  eventId       String?
+  event         ProcessEvent? @relation(fields: [eventId], references: [id])
+  tipo          TipoAlerta
+  canal         CanalAlerta
+  estado        EstadoEnvio @default(PENDIENTE)
+  mensaje       String      @db.Text
+  errorDetalle  String?     @db.Text
+  createdAt     DateTime    @default(now())
+  enviadoAt     DateTime?
+
+  @@index([processId])
+  @@index([estado])
+}
+
+model ImpulsoDraft {
+  id          String        @id @default(uuid())
+  processId   String
+  process     Process       @relation(fields: [processId], references: [id])
+  pdfS3Key    String
+  correoPara  String?
+  asunto      String?
+  cuerpo      String?       @db.Text
+  estado      EstadoImpulso @default(BORRADOR)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([processId])
+}
+
+model FideicomisoStudy {
+  id                     String   @id @default(uuid())
+  clientId               String
+  client                 Client   @relation(fields: [clientId], references: [id])
+  nombreProyecto         String
+  matriculaInmobiliaria  String?
+  antecedentesPropiedad  String?  @db.Text
+  gravamenes             String?  @db.Text
+  pazYSalvos             String?  @db.Text
+  viabilidadJuridica     String?  @db.Text
+  viable                 Boolean?
+  s3Prefix               String
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+}
+
+model SiigoSyncRecord {
+  id             String   @id @default(uuid())
+  processId      String?
+  siigoInvoiceId String?
+  concepto       String
+  valor          Decimal  @db.Decimal(18, 2)
+  tipo           String   // honorario | costo_judicial | provision_contingencia
+  sincronizadoAt DateTime @default(now())
+  raw            Json?
+}
+
+model EmailIntake {
+  id           String   @id @default(uuid())
+  clientId     String?
+  client       Client?  @relation(fields: [clientId], references: [id])
+  fromAddress  String
+  subject      String?
+  messageId    String   @unique
+  processedAt  DateTime @default(now())
+  raw          Json?
+}
