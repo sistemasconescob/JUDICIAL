@@ -1,0 +1,12 @@
+FROM node:20-bullseye AS base
+WORKDIR /app
+
+COPY package.json package-lock.json* ./
+COPY packages/web/package.json packages/web/package.json
+
+RUN npm install --no-audit --no-fund
+
+COPY packages/web packages/web
+
+EXPOSE 5173
+CMD ["npm", "run", "dev", "--workspace=packages/web"]

@@ -1,0 +1,18 @@
+FROM mcr.microsoft.com/playwright:v1.47.2-jammy AS base
+WORKDIR /app
+
+COPY package.json package-lock.json* ./
+COPY packages/shared/package.json packages/shared/package.json
+COPY packages/worker/package.json packages/worker/package.json
+COPY prisma/schema.prisma prisma/schema.prisma
+
+RUN npm install --no-audit --no-fund
+
+COPY packages/shared packages/shared
+COPY packages/worker packages/worker
+
+RUN npm run prisma:generate
+RUN npm run build --workspace=packages/shared
+RUN npm run build --workspace=packages/worker
+
+CMD ["node", "packages/worker/dist/index.js"]
