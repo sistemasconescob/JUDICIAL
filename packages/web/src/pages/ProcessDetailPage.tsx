@@ -29,30 +29,71 @@ export function ProcessDetailPage() {
   const [process, setProcess] = useState<ProcessDetail | null>(null);
   const [eventForm, setEventForm] = useState({ fecha: "", descripcion: "" });
   const [message, setMessage] = useState<string | null>(null);
+  const [scrapeLoading, setScrapeLoading] = useState(false);
+  const [impulsoLoading, setImpulsoLoading] = useState(false);
 
-  function reload() {
-    apiClient.get(`/api/processes/${id}`).then((res) => setProcess(res.data));
+  function reload(): Promise<ProcessDetail> {
+    return apiClient.get(`/api/processes/${id}`).then((res) => {
+      setProcess(res.data);
+      return res.data as ProcessDetail;
+    });
   }
 
-  useEffect(reload, [id]);
+  useEffect(() => {
+    reload();
+  }, [id]);
+
+  // El trabajo real corre en el worker (BullMQ), no en esta peticion HTTP, asi
+  // que refrescamos el detalle varias veces hasta que aparezca el resultado o
+  // se agoten los intentos, en vez de recargar una sola vez de inmediato.
+  async function pollUntil(predicate: (data: ProcessDetail) => boolean, attempts: number, intervalMs: number) {
+    for (let i = 0; i < attempts; i++) {
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+      const data = await reload();
+      if (predicate(data)) return true;
+    }
+    return false;
+  }
 
   async function handleAddEvent(event: FormEvent) {
     event.preventDefault();
     await apiClient.post(`/api/processes/${id}/events`, { ...eventForm, fuente: "MANUAL" });
     setEventForm({ fecha: "", descripcion: "" });
-    reload();
+    const previousAlertCount = process?.alerts.length ?? 0;
+    await reload();
+    // Las alertas se evaluan de forma asincrona en el worker; si no llegaron
+    // en la primera recarga, reintentamos un par de veces mas.
+    await pollUntil((data) => data.alerts.length > previousAlertCount, 3, 2000);
   }
 
   async function handleScrape() {
     setMessage(null);
+    setScrapeLoading(true);
+    const before = process?.events.length ?? 0;
     await apiClient.post(`/api/processes/${id}/scrape`);
-    setMessage("Scraping encolado. Las nuevas actuaciones aparecerán en unos minutos.");
+    setMessage("Scraping encolado. Buscando actuaciones nuevas en el portal judicial (puede tardar hasta 30-40 seg)...");
+    const found = await pollUntil((data) => data.events.length > before, 10, 4000);
+    setMessage(
+      found
+        ? "Se encontraron actuaciones nuevas."
+        : "Scraping finalizado: no se encontraron actuaciones nuevas para este radicado.",
+    );
+    setScrapeLoading(false);
   }
 
   async function handleImpulso() {
     setMessage(null);
+    setImpulsoLoading(true);
+    const before = process?.impulsos.length ?? 0;
     await apiClient.post(`/api/processes/${id}/impulsos`);
-    setMessage("Generación de impulso procesal encolada.");
+    setMessage("Generación de impulso procesal encolada...");
+    const found = await pollUntil((data) => data.impulsos.length > before, 8, 3000);
+    setMessage(
+      found
+        ? "Impulso procesal generado. Revisa la sección de abajo."
+        : "El impulso sigue generándose; recarga la página en unos segundos si no aparece.",
+    );
+    setImpulsoLoading(false);
   }
 
   async function handleUpload(event: FormEvent<HTMLFormElement>) {
@@ -88,13 +129,13 @@ export function ProcessDetailPage() {
           <h2>Radicado {process.radicado}</h2>
         </div>
         <div className="form-actions">
-          <button className="btn secondary" onClick={handleScrape}>
-            <RefreshCw />
-            Actualizar actuaciones
+          <button className="btn secondary" onClick={handleScrape} disabled={scrapeLoading}>
+            {scrapeLoading ? <span className="spinner" /> : <RefreshCw />}
+            {scrapeLoading ? "Buscando..." : "Actualizar actuaciones"}
           </button>
-          <button className="btn gold" onClick={handleImpulso}>
-            <FileCheck2 />
-            Generar impulso procesal
+          <button className="btn gold" onClick={handleImpulso} disabled={impulsoLoading}>
+            {impulsoLoading ? <span className="spinner" /> : <FileCheck2 />}
+            {impulsoLoading ? "Generando..." : "Generar impulso procesal"}
           </button>
         </div>
       </div>
