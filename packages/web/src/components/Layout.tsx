@@ -1,6 +1,7 @@
 import { NavLink, Outlet, Navigate, useLocation } from "react-router-dom";
 import { LayoutDashboard, FolderKanban, Users, Landmark, BellRing, Wallet, Scale, LogOut } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { PushToggle } from "./PushToggle";
 
 const LINKS = [
   { to: "/", label: "Tablero General", icon: LayoutDashboard },
@@ -85,8 +86,11 @@ export function Layout() {
       <div className="main-column">
         <header className="topbar">
           <div className="topbar-title">{current?.label ?? "Plataforma de Gestión Judicial"}</div>
-          <div className="topbar-date">
-            {new Date().toLocaleDateString("es-CO", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+            <PushToggle />
+            <div className="topbar-date">
+              {new Date().toLocaleDateString("es-CO", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+            </div>
           </div>
         </header>
         <main className="content">
