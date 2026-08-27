@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { Plus, X, Users } from "lucide-react";
 import { apiClient } from "../api/client";
+import { EmptyState } from "../components/EmptyState";
 
 interface ClientRow {
   id: string;
@@ -12,7 +14,7 @@ interface ClientRow {
 }
 
 export function ClientsPage() {
-  const [clients, setClients] = useState<ClientRow[]>([]);
+  const [clients, setClients] = useState<ClientRow[] | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ fullName: "", email: "", phone: "", documentId: "" });
 
@@ -33,8 +35,13 @@ export function ClientsPage() {
   return (
     <div>
       <div className="page-header">
-        <h2>Clientes</h2>
+        <div>
+          <span className="eyebrow">Directorio</span>
+          <h2>Clientes</h2>
+          <p className="subtitle">Personas y empresas con procesos o estudios activos.</p>
+        </div>
         <button className="btn" onClick={() => setShowForm((v) => !v)}>
+          {showForm ? <X /> : <Plus />}
           {showForm ? "Cancelar" : "Nuevo cliente"}
         </button>
       </div>
@@ -57,35 +64,47 @@ export function ClientsPage() {
             Cédula / NIT
             <input value={form.documentId} onChange={(e) => setForm({ ...form, documentId: e.target.value })} />
           </label>
-          <button className="btn" type="submit">
-            Guardar
-          </button>
+          <div className="form-actions">
+            <button className="btn" type="submit">
+              Guardar cliente
+            </button>
+          </div>
         </form>
       )}
 
       <div className="card">
-        <table>
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Correo</th>
-              <th>Teléfono</th>
-              <th>Documento</th>
-            </tr>
-          </thead>
-          <tbody>
-            {clients.map((client) => (
-              <tr key={client.id}>
-                <td>
-                  <Link to={`/clientes/${client.id}`}>{client.fullName}</Link>
-                </td>
-                <td>{client.email ?? "-"}</td>
-                <td>{client.phone ?? "-"}</td>
-                <td>{client.documentId ?? "-"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {clients === null ? (
+          <div className="loading-shell" style={{ minHeight: 120 }}>
+            <span className="spinner" /> Cargando...
+          </div>
+        ) : clients.length === 0 ? (
+          <EmptyState icon={Users} title="Aún no hay clientes registrados" hint="Créalos manualmente o dejá que la ingesta automática de correo los registre." />
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Correo</th>
+                  <th>Teléfono</th>
+                  <th>Documento</th>
+                </tr>
+              </thead>
+              <tbody>
+                {clients.map((client) => (
+                  <tr key={client.id}>
+                    <td>
+                      <Link to={`/clientes/${client.id}`}>{client.fullName}</Link>
+                    </td>
+                    <td>{client.email ?? "—"}</td>
+                    <td>{client.phone ?? "—"}</td>
+                    <td>{client.documentId ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

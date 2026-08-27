@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Plus, X, Landmark } from "lucide-react";
 import { apiClient } from "../api/client";
+import { EmptyState } from "../components/EmptyState";
 
 interface FideicomisoRow {
   id: string;
@@ -16,7 +18,7 @@ interface ClientOption {
 
 // Modulo de Estudios Preliminares de Fideicomisos Inmobiliarios - RFP 2.7.
 export function FideicomisosPage() {
-  const [items, setItems] = useState<FideicomisoRow[]>([]);
+  const [items, setItems] = useState<FideicomisoRow[] | null>(null);
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
@@ -48,14 +50,19 @@ export function FideicomisosPage() {
   return (
     <div>
       <div className="page-header">
-        <h2>Estudios Preliminares de Fideicomisos</h2>
+        <div>
+          <span className="eyebrow">Estudios previos</span>
+          <h2>Estudios Preliminares de Fideicomisos</h2>
+          <p className="subtitle">Antecedentes, gravámenes, paz y salvos y viabilidad jurídica antes de radicar.</p>
+        </div>
         <button className="btn" onClick={() => setShowForm((v) => !v)}>
+          {showForm ? <X /> : <Plus />}
           {showForm ? "Cancelar" : "Nuevo estudio"}
         </button>
       </div>
 
       {showForm && (
-        <form className="card form-grid" onSubmit={handleSubmit} style={{ maxWidth: 640 }}>
+        <form className="card form-grid wide" onSubmit={handleSubmit}>
           <label>
             Cliente
             <select required value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })}>
@@ -91,33 +98,49 @@ export function FideicomisosPage() {
             Viabilidad jurídica
             <textarea rows={2} value={form.viabilidadJuridica} onChange={(e) => setForm({ ...form, viabilidadJuridica: e.target.value })} />
           </label>
-          <button className="btn" type="submit">
-            Guardar
-          </button>
+          <div className="form-actions">
+            <button className="btn" type="submit">
+              Guardar estudio
+            </button>
+          </div>
         </form>
       )}
 
       <div className="card">
-        <table>
-          <thead>
-            <tr>
-              <th>Proyecto</th>
-              <th>Cliente</th>
-              <th>Matrícula</th>
-              <th>Viable</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr key={item.id}>
-                <td>{item.nombreProyecto}</td>
-                <td>{item.client.fullName}</td>
-                <td>{item.matriculaInmobiliaria ?? "-"}</td>
-                <td>{item.viable === undefined || item.viable === null ? "Pendiente" : item.viable ? "Sí" : "No"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {items === null ? (
+          <div className="loading-shell" style={{ minHeight: 120 }}>
+            <span className="spinner" /> Cargando...
+          </div>
+        ) : items.length === 0 ? (
+          <EmptyState icon={Landmark} title="Sin estudios registrados" hint="Crea el primer estudio preliminar antes de radicar un proyecto." />
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Proyecto</th>
+                  <th>Cliente</th>
+                  <th>Matrícula</th>
+                  <th>Viable</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.id}>
+                    <td>{item.nombreProyecto}</td>
+                    <td>{item.client.fullName}</td>
+                    <td>{item.matriculaInmobiliaria ?? "—"}</td>
+                    <td>
+                      <span className={`status-pill ${item.viable === undefined || item.viable === null ? "neutral" : item.viable ? "ok" : "fail"}`}>
+                        {item.viable === undefined || item.viable === null ? "Pendiente" : item.viable ? "Sí" : "No"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

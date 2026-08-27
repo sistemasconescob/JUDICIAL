@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
+import { RefreshCw, FileCheck2, ScrollText, FileStack, BellRing, Send, UploadCloud } from "lucide-react";
 import { apiClient } from "../api/client";
+import { EmptyState } from "../components/EmptyState";
 
 interface ProcessDetail {
   id: string;
@@ -14,6 +16,12 @@ interface ProcessDetail {
   documents: Array<{ id: string; tipo: string; fileName: string }>;
   alerts: Array<{ id: string; tipo: string; canal: string; estado: string; createdAt: string }>;
   impulsos: Array<{ id: string; estado: string; createdAt: string; asunto?: string }>;
+}
+
+function statusToneClass(estado: string): string {
+  if (estado === "ENVIADO") return "ok";
+  if (estado === "FALLIDO") return "fail";
+  return "warn";
 }
 
 export function ProcessDetailPage() {
@@ -64,144 +72,217 @@ export function ProcessDetailPage() {
     reload();
   }
 
-  if (!process) return <p>Cargando...</p>;
+  if (!process) {
+    return (
+      <div className="loading-shell">
+        <span className="spinner" /> Cargando expediente...
+      </div>
+    );
+  }
 
   return (
     <div>
       <div className="page-header">
-        <h2>Radicado {process.radicado}</h2>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div>
+          <span className="eyebrow">Expediente</span>
+          <h2>Radicado {process.radicado}</h2>
+        </div>
+        <div className="form-actions">
           <button className="btn secondary" onClick={handleScrape}>
+            <RefreshCw />
             Actualizar actuaciones
           </button>
-          <button className="btn" onClick={handleImpulso}>
+          <button className="btn gold" onClick={handleImpulso}>
+            <FileCheck2 />
             Generar impulso procesal
           </button>
         </div>
       </div>
-      {message && <p className="card">{message}</p>}
+      {message && <div className="info-banner">{message}</div>}
 
-      <div className="card">
-        <p>
-          <strong>Cliente:</strong> {process.client.fullName}
-        </p>
-        <p>
-          <strong>Ciudad:</strong> {process.ciudad ?? "-"}
-        </p>
-        <p>
-          <strong>Despacho:</strong> {process.despacho?.nombre ?? "-"} ({process.despacho?.correo ?? "sin correo registrado"})
-        </p>
-        <p>
-          <strong>Etapa procesal:</strong> <span className="badge etapa">{process.etapaProcesal}</span>
-        </p>
+      <div className="card detail-grid">
+        <div className="item">
+          <div className="k">Cliente</div>
+          <div className="v">{process.client.fullName}</div>
+        </div>
+        <div className="item">
+          <div className="k">Ciudad</div>
+          <div className="v">{process.ciudad ?? "—"}</div>
+        </div>
+        <div className="item">
+          <div className="k">Despacho</div>
+          <div className="v">{process.despacho?.nombre ?? "—"}</div>
+        </div>
+        <div className="item">
+          <div className="k">Correo del despacho</div>
+          <div className="v">{process.despacho?.correo ?? "Sin registrar"}</div>
+        </div>
+        <div className="item">
+          <div className="k">Etapa procesal</div>
+          <div className="v">
+            <span className="badge etapa">{process.etapaProcesal}</span>
+          </div>
+        </div>
+        <div className="item">
+          <div className="k">Estado</div>
+          <div className="v">
+            <span className={`badge ${process.activo ? "activo" : "inactivo"}`}>{process.activo ? "Activo" : "Inactivo"}</span>
+          </div>
+        </div>
       </div>
 
       <div className="card">
-        <h3>Anotaciones del proceso</h3>
-        <form onSubmit={handleAddEvent} style={{ display: "flex", gap: 8, marginBottom: 16, alignItems: "flex-end" }}>
-          <label style={{ display: "flex", flexDirection: "column", fontSize: 13 }}>
+        <h3>
+          <ScrollText size={16} style={{ verticalAlign: -3, marginRight: 8 }} />
+          Anotaciones del proceso
+        </h3>
+        <form onSubmit={handleAddEvent} className="inline-form">
+          <label>
             Fecha
             <input type="date" required value={eventForm.fecha} onChange={(e) => setEventForm({ ...eventForm, fecha: e.target.value })} />
           </label>
-          <label style={{ display: "flex", flexDirection: "column", fontSize: 13, flex: 1 }}>
+          <label style={{ flex: 1, minWidth: 220 }}>
             Descripción
             <input required value={eventForm.descripcion} onChange={(e) => setEventForm({ ...eventForm, descripcion: e.target.value })} />
           </label>
           <button className="btn" type="submit">
-            Agregar
+            <Send /> Agregar
           </button>
         </form>
-        <table>
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Descripción</th>
-              <th>Fuente</th>
-            </tr>
-          </thead>
-          <tbody>
-            {process.events.map((e) => (
-              <tr key={e.id}>
-                <td>{new Date(e.fecha).toLocaleDateString("es-CO")}</td>
-                <td>{e.descripcion}</td>
-                <td>{e.fuente}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {process.events.length === 0 ? (
+          <EmptyState icon={ScrollText} title="Sin actuaciones registradas" hint="Se completarán con el scraping diario o puedes agregarlas manualmente." />
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Descripción</th>
+                  <th>Fuente</th>
+                </tr>
+              </thead>
+              <tbody>
+                {process.events.map((e) => (
+                  <tr key={e.id}>
+                    <td>{new Date(e.fecha).toLocaleDateString("es-CO")}</td>
+                    <td style={{ whiteSpace: "normal" }}>{e.descripcion}</td>
+                    <td>{e.fuente}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="card">
-        <h3>Documentos</h3>
-        <form onSubmit={handleUpload} style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-          <select name="tipo" defaultValue="MEMORIAL">
-            <option value="MEMORIAL">Memorial</option>
-            <option value="TUTELA">Tutela</option>
-            <option value="AUTO">Auto</option>
-            <option value="PRUEBA">Prueba</option>
-            <option value="NOTIFICACION">Notificación</option>
-            <option value="OTRO">Otro</option>
-          </select>
-          <input type="file" name="file" required />
+        <h3>
+          <FileStack size={16} style={{ verticalAlign: -3, marginRight: 8 }} />
+          Documentos
+        </h3>
+        <form onSubmit={handleUpload} className="inline-form">
+          <label>
+            Tipo
+            <select name="tipo" defaultValue="MEMORIAL">
+              <option value="MEMORIAL">Memorial</option>
+              <option value="TUTELA">Tutela</option>
+              <option value="AUTO">Auto</option>
+              <option value="PRUEBA">Prueba</option>
+              <option value="NOTIFICACION">Notificación</option>
+              <option value="OTRO">Otro</option>
+            </select>
+          </label>
+          <label>
+            Archivo
+            <input type="file" name="file" required />
+          </label>
           <button className="btn" type="submit">
-            Subir
+            <UploadCloud /> Subir
           </button>
         </form>
-        <ul>
-          {process.documents.map((d) => (
-            <li key={d.id}>
-              [{d.tipo}] {d.fileName}
-            </li>
-          ))}
-        </ul>
+        {process.documents.length === 0 ? (
+          <EmptyState icon={FileStack} title="Sin documentos cargados" />
+        ) : (
+          <ul className="doc-list">
+            {process.documents.map((d) => (
+              <li key={d.id}>
+                <FileStack />
+                <span className="badge etapa">{d.tipo}</span>
+                {d.fileName}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="card">
-        <h3>Alertas</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Tipo</th>
-              <th>Canal</th>
-              <th>Estado</th>
-              <th>Fecha</th>
-            </tr>
-          </thead>
-          <tbody>
-            {process.alerts.map((a) => (
-              <tr key={a.id}>
-                <td>
-                  <span className={`badge alerta-${a.tipo}`}>{a.tipo}</span>
-                </td>
-                <td>{a.canal}</td>
-                <td>{a.estado}</td>
-                <td>{new Date(a.createdAt).toLocaleString("es-CO")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <h3>
+          <BellRing size={16} style={{ verticalAlign: -3, marginRight: 8 }} />
+          Alertas
+        </h3>
+        {process.alerts.length === 0 ? (
+          <EmptyState icon={BellRing} title="Sin alertas registradas" />
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tipo</th>
+                  <th>Canal</th>
+                  <th>Estado</th>
+                  <th>Fecha</th>
+                </tr>
+              </thead>
+              <tbody>
+                {process.alerts.map((a) => (
+                  <tr key={a.id}>
+                    <td>
+                      <span className={`badge alerta-${a.tipo}`}>{a.tipo}</span>
+                    </td>
+                    <td>{a.canal}</td>
+                    <td>
+                      <span className={`status-pill ${statusToneClass(a.estado)}`}>{a.estado}</span>
+                    </td>
+                    <td>{new Date(a.createdAt).toLocaleString("es-CO")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="card">
-        <h3>Impulsos procesales generados</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Asunto</th>
-              <th>Estado</th>
-              <th>Fecha</th>
-            </tr>
-          </thead>
-          <tbody>
-            {process.impulsos.map((imp) => (
-              <tr key={imp.id}>
-                <td>{imp.asunto ?? "-"}</td>
-                <td>{imp.estado}</td>
-                <td>{new Date(imp.createdAt).toLocaleString("es-CO")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <h3>
+          <FileCheck2 size={16} style={{ verticalAlign: -3, marginRight: 8 }} />
+          Impulsos procesales generados
+        </h3>
+        {process.impulsos.length === 0 ? (
+          <EmptyState icon={FileCheck2} title="Aún no se ha generado ningún impulso" />
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Asunto</th>
+                  <th>Estado</th>
+                  <th>Fecha</th>
+                </tr>
+              </thead>
+              <tbody>
+                {process.impulsos.map((imp) => (
+                  <tr key={imp.id}>
+                    <td>{imp.asunto ?? "—"}</td>
+                    <td>
+                      <span className={`status-pill ${imp.estado === "ENVIADO" ? "ok" : "neutral"}`}>{imp.estado}</span>
+                    </td>
+                    <td>{new Date(imp.createdAt).toLocaleString("es-CO")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

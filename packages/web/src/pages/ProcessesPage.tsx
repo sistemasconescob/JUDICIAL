@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { Plus, X, FolderKanban } from "lucide-react";
 import { apiClient } from "../api/client";
+import { EmptyState } from "../components/EmptyState";
 
 interface ProcessRow {
   id: string;
@@ -20,7 +22,7 @@ interface ClientOption {
 
 // Matriz Digital de Clasificacion - RFP 2.2 (reemplaza el Excel manual).
 export function ProcessesPage() {
-  const [processes, setProcesses] = useState<ProcessRow[]>([]);
+  const [processes, setProcesses] = useState<ProcessRow[] | null>(null);
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ radicado: "", clientId: "", cuantia: "" });
@@ -55,8 +57,13 @@ export function ProcessesPage() {
   return (
     <div>
       <div className="page-header">
-        <h2>Matriz Digital de Procesos</h2>
+        <div>
+          <span className="eyebrow">Reemplazo de Excel</span>
+          <h2>Matriz Digital de Procesos</h2>
+          <p className="subtitle">Radicado, despacho, ciudad, etapa y cuantía se actualizan automáticamente.</p>
+        </div>
         <button className="btn" onClick={() => setShowForm((v) => !v)}>
+          {showForm ? <X /> : <Plus />}
           {showForm ? "Cancelar" : "Nuevo proceso"}
         </button>
       </div>
@@ -83,43 +90,55 @@ export function ProcessesPage() {
             <input type="number" value={form.cuantia} onChange={(e) => setForm({ ...form, cuantia: e.target.value })} />
           </label>
           {error && <span className="error-text">{error}</span>}
-          <button className="btn" type="submit">
-            Guardar
-          </button>
+          <div className="form-actions">
+            <button className="btn" type="submit">
+              Guardar proceso
+            </button>
+          </div>
         </form>
       )}
 
       <div className="card">
-        <table>
-          <thead>
-            <tr>
-              <th>Radicado</th>
-              <th>Cliente</th>
-              <th>Ciudad</th>
-              <th>Despacho</th>
-              <th>Etapa</th>
-              <th>Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {processes.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  <Link to={`/procesos/${p.id}`}>{p.radicado}</Link>
-                </td>
-                <td>{p.client.fullName}</td>
-                <td>{p.ciudad ?? "-"}</td>
-                <td>{p.despacho?.nombre ?? "-"}</td>
-                <td>
-                  <span className="badge etapa">{p.etapaProcesal}</span>
-                </td>
-                <td>
-                  <span className={`badge ${p.activo ? "activo" : "inactivo"}`}>{p.activo ? "Activo" : "Inactivo"}</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {processes === null ? (
+          <div className="loading-shell" style={{ minHeight: 120 }}>
+            <span className="spinner" /> Cargando...
+          </div>
+        ) : processes.length === 0 ? (
+          <EmptyState icon={FolderKanban} title="Aún no hay procesos" hint="Registra el primer radicado para empezar a reemplazar el Excel manual." />
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Radicado</th>
+                  <th>Cliente</th>
+                  <th>Ciudad</th>
+                  <th>Despacho</th>
+                  <th>Etapa</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {processes.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <Link to={`/procesos/${p.id}`}>{p.radicado}</Link>
+                    </td>
+                    <td>{p.client.fullName}</td>
+                    <td>{p.ciudad ?? "—"}</td>
+                    <td>{p.despacho?.nombre ?? "—"}</td>
+                    <td>
+                      <span className="badge etapa">{p.etapaProcesal}</span>
+                    </td>
+                    <td>
+                      <span className={`badge ${p.activo ? "activo" : "inactivo"}`}>{p.activo ? "Activo" : "Inactivo"}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

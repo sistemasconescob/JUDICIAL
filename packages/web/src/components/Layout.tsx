@@ -1,37 +1,98 @@
-import { NavLink, Outlet, Navigate } from "react-router-dom";
+import { NavLink, Outlet, Navigate, useLocation } from "react-router-dom";
+import { LayoutDashboard, FolderKanban, Users, Landmark, BellRing, Wallet, Scale, LogOut } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 const LINKS = [
-  { to: "/", label: "Tablero General" },
-  { to: "/procesos", label: "Matriz Digital" },
-  { to: "/clientes", label: "Clientes" },
-  { to: "/fideicomisos", label: "Fideicomisos" },
-  { to: "/alertas", label: "Alertas" },
-  { to: "/siigo", label: "SIIGO" },
+  { to: "/", label: "Tablero General", icon: LayoutDashboard },
+  { to: "/procesos", label: "Matriz Digital", icon: FolderKanban },
+  { to: "/clientes", label: "Clientes", icon: Users },
+  { to: "/fideicomisos", label: "Fideicomisos", icon: Landmark },
+  { to: "/alertas", label: "Alertas", icon: BellRing },
+  { to: "/siigo", label: "SIIGO", icon: Wallet },
 ];
+
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: "Administrador",
+  ABOGADO: "Abogado",
+  ASISTENTE: "Asistente",
+};
+
+function initials(name: string): string {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
 
 export function Layout() {
   const { user, loading, logout } = useAuth();
+  const location = useLocation();
 
-  if (loading) return null;
+  if (loading) {
+    return (
+      <div className="loading-shell">
+        <span className="spinner" />
+        Cargando plataforma...
+      </div>
+    );
+  }
   if (!user) return <Navigate to="/login" replace />;
+
+  const current = LINKS.find((link) => (link.to === "/" ? location.pathname === "/" : location.pathname.startsWith(link.to)));
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <h1>Plataforma de Gestión Judicial</h1>
-        {LINKS.map((link) => (
-          <NavLink key={link.to} to={link.to} end={link.to === "/"} className={({ isActive }) => (isActive ? "active" : "")}>
-            {link.label}
-          </NavLink>
-        ))}
-        <div className="logout" onClick={logout}>
-          Cerrar sesión ({user.fullName})
+        <div className="brand">
+          <div className="brand-mark">
+            <Scale size={19} strokeWidth={2.2} />
+          </div>
+          <div className="brand-text">
+            <div className="title">Gestión Judicial</div>
+            <div className="subtitle">&amp; Fideicomisos</div>
+          </div>
+        </div>
+
+        <nav className="nav-group">
+          {LINKS.map((link) => {
+            const Icon = link.icon;
+            return (
+              <NavLink key={link.to} to={link.to} end={link.to === "/"} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
+                <Icon />
+                {link.label}
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="user-chip">
+            <div className="user-avatar">{initials(user.fullName)}</div>
+            <div className="user-meta">
+              <div className="name">{user.fullName}</div>
+              <div className="role">{ROLE_LABELS[user.role] ?? user.role}</div>
+            </div>
+          </div>
+          <button className="logout-btn" onClick={logout}>
+            <LogOut />
+            Cerrar sesión
+          </button>
         </div>
       </aside>
-      <main className="content">
-        <Outlet />
-      </main>
+
+      <div className="main-column">
+        <header className="topbar">
+          <div className="topbar-title">{current?.label ?? "Plataforma de Gestión Judicial"}</div>
+          <div className="topbar-date">
+            {new Date().toLocaleDateString("es-CO", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+          </div>
+        </header>
+        <main className="content">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
