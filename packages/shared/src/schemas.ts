@@ -56,6 +56,14 @@ export const createProcessEventSchema = z.object({
     .default("MANUAL"),
 });
 
+export const siigoCredentialSchema = z.object({
+  username: z.string().min(1),
+  accessKey: z.string().min(1),
+  partnerId: z.string().optional(),
+});
+
+export type SiigoCredentialInput = z.infer<typeof siigoCredentialSchema>;
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateClientInput = z.infer<typeof createClientSchema>;
 export type CreateProcessInput = z.infer<typeof createProcessSchema>;

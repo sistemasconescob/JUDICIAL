@@ -73,7 +73,3 @@ export function tieneCredencialesTwilio(): boolean {
 export function tieneCredencialesSMTP(): boolean {
   return Boolean(env.smtp.host && env.smtp.user && env.smtp.oauthRefreshToken);
 }
-
-export function tieneCredencialesSiigo(): boolean {
-  return Boolean(env.siigo.username && env.siigo.accessKey);
-}

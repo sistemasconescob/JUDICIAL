@@ -249,3 +249,14 @@ model EmailIntake {
   processedAt  DateTime @default(now())
   raw          Json?
 }
+
+// Credenciales de integraciones externas gestionables desde la propia app
+// (ej. "Conectar cuenta SIIGO" en la pantalla de SIIGO), en vez de solo por
+// variables de entorno del servidor. El worker las usa con prioridad sobre
+// las variables de entorno si existen.
+model IntegrationCredential {
+  provider  String   @id // "SIIGO", y a futuro "SENDGRID", "TWILIO", etc.
+  data      Json     // forma libre por proveedor, ej. {username, accessKey, partnerId}
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
