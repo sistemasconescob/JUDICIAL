@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { prisma } from "@judicial/shared";
+import { prisma, presignDownloadUrl } from "@judicial/shared";
 import { impulsoQueue } from "../lib/queues.js";
 
 // Modulo de Impulso Procesal Automatizado - RFP 2.4.
@@ -12,6 +12,14 @@ export default async function impulsoRoutes(fastify: FastifyInstance) {
       orderBy: { createdAt: "desc" },
       take: 200,
     });
+  });
+
+  fastify.get("/api/impulsos/:id/download-url", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const impulso = await prisma.impulsoDraft.findUnique({ where: { id } });
+    if (!impulso) return reply.code(404).send({ error: "Impulso no encontrado" });
+    const url = await presignDownloadUrl(impulso.pdfS3Key);
+    return reply.send({ url });
   });
 
   // Encola la generacion del memorial en PDF + borrador de correo, resuelta

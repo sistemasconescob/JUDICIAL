@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
-import { RefreshCw, FileCheck2, ScrollText, FileStack, BellRing, Send, UploadCloud } from "lucide-react";
+import { RefreshCw, FileCheck2, ScrollText, FileStack, BellRing, Send, UploadCloud, Download } from "lucide-react";
 import { apiClient } from "../api/client";
 import { EmptyState } from "../components/EmptyState";
 
@@ -111,6 +111,11 @@ export function ProcessDetailPage() {
     });
     formEl.reset();
     reload();
+  }
+
+  async function handleDownload(kind: "documents" | "impulsos", itemId: string) {
+    const { data } = await apiClient.get(`/api/${kind}/${itemId}/download-url`);
+    window.open(data.url, "_blank", "noopener,noreferrer");
   }
 
   if (!process) {
@@ -249,7 +254,10 @@ export function ProcessDetailPage() {
               <li key={d.id}>
                 <FileStack />
                 <span className="badge etapa">{d.tipo}</span>
-                {d.fileName}
+                <span style={{ flex: 1 }}>{d.fileName}</span>
+                <button className="btn secondary" style={{ padding: "5px 12px" }} onClick={() => handleDownload("documents", d.id)}>
+                  <Download size={14} /> Descargar
+                </button>
               </li>
             ))}
           </ul>
@@ -308,6 +316,7 @@ export function ProcessDetailPage() {
                   <th>Asunto</th>
                   <th>Estado</th>
                   <th>Fecha</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -318,6 +327,11 @@ export function ProcessDetailPage() {
                       <span className={`status-pill ${imp.estado === "ENVIADO" ? "ok" : "neutral"}`}>{imp.estado}</span>
                     </td>
                     <td>{new Date(imp.createdAt).toLocaleString("es-CO")}</td>
+                    <td>
+                      <button className="btn secondary" style={{ padding: "5px 12px" }} onClick={() => handleDownload("impulsos", imp.id)}>
+                        <Download size={14} /> Descargar PDF
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
