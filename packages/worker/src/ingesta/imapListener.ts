@@ -1,7 +1,15 @@
 import { ImapFlow, type FetchMessageObject } from "imapflow";
 import { simpleParser } from "mailparser";
 import { randomUUID } from "node:crypto";
-import { prisma, clientPrefix, ensureFolder } from "@judicial/shared";
+import {
+  prisma,
+  clientPrefix,
+  ensureFolder,
+  extraerRadicadoDeTexto,
+  parseRadicado,
+  processPrefix,
+  PROCESS_DOCUMENT_FOLDERS,
+} from "@judicial/shared";
 import { env, tieneCredencialesIMAP } from "../env.js";
 
 // Modulo de Ingesta de Solicitudes via Correo - RFP 2.1.
@@ -10,6 +18,33 @@ import { env, tieneCredencialesIMAP } from "../env.js";
 
 let client: ImapFlow | null = null;
 let pollTimer: NodeJS.Timeout | null = null;
+
+// Si el cliente ya escribe su radicado en el asunto o el cuerpo del correo
+// (caso muy comun: "adjunto mi caso, radicado 1100131..."), se abre el
+// proceso automaticamente en la Matriz Digital, sin pasar por el formulario
+// manual. Si el radicado no aparece, el proceso se sigue creando a mano
+// despues desde la Matriz Digital.
+export async function autoCrearProcesoSiHayRadicado(clienteId: string, textoCorreo: string): Promise<void> {
+  const radicado = extraerRadicadoDeTexto(textoCorreo);
+  if (!radicado) return;
+
+  const yaExiste = await prisma.process.findUnique({ where: { radicado } });
+  if (yaExiste) {
+    console.log(`[ingesta] Radicado ${radicado} detectado en el correo, pero ya existe como proceso ${yaExiste.id}; no se duplica.`);
+    return;
+  }
+
+  const info = parseRadicado(radicado);
+  const processId = randomUUID();
+  const s3Prefix = processPrefix(clienteId, processId);
+
+  await prisma.process.create({
+    data: { id: processId, radicado, clientId: clienteId, ciudad: info?.ciudad, s3Prefix },
+  });
+  await Promise.all(PROCESS_DOCUMENT_FOLDERS.map((carpeta) => ensureFolder(`${s3Prefix}/${carpeta}`)));
+
+  console.log(`[ingesta] Radicado ${radicado} detectado en el correo -> proceso ${processId} creado automaticamente.`);
+}
 
 async function procesarMensaje(message: FetchMessageObject): Promise<void> {
   if (!message.source) return;
@@ -41,6 +76,8 @@ async function procesarMensaje(message: FetchMessageObject): Promise<void> {
       raw: { headers: Object.fromEntries(parsed.headerLines.map((h) => [h.key, h.line])) },
     },
   });
+
+  await autoCrearProcesoSiHayRadicado(clientRecord.id, `${parsed.subject ?? ""}\n${parsed.text ?? ""}`);
 
   console.log(`[ingesta] Correo de ${fromAddress} procesado -> cliente ${clientRecord.id}`);
 }

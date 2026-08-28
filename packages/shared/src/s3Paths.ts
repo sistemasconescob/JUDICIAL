@@ -31,3 +31,6 @@ export function documentKey(processPrefixValue: string, tipo: PrismaTipoDocument
 export function impulsoPdfKey(processPrefixValue: string, fileName: string): string {
   return `${processPrefixValue}/impulsos/${fileName}`;
 }
+
+// Subcarpetas creadas automaticamente al abrir un proceso nuevo - RFP 2.1.
+export const PROCESS_DOCUMENT_FOLDERS = ["memoriales", "tutelas", "autos", "pruebas", "notificaciones", "impulsos"] as const;

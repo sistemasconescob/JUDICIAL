@@ -6,6 +6,7 @@ import {
   parseRadicado,
   processPrefix,
   ensureFolder,
+  PROCESS_DOCUMENT_FOLDERS,
 } from "@judicial/shared";
 import { scrapingQueue } from "../lib/queues.js";
 
@@ -71,13 +72,8 @@ export default async function processRoutes(fastify: FastifyInstance) {
       include: { client: true, despacho: true },
     });
 
-    // Estructura automatizada de carpetas (RFP 2.1): memoriales, tutelas,
-    // autos, pruebas, notificaciones, e impulsos.
-    await Promise.all(
-      ["memoriales", "tutelas", "autos", "pruebas", "notificaciones", "impulsos"].map((carpeta) =>
-        ensureFolder(`${s3Prefix}/${carpeta}`),
-      ),
-    );
+    // Estructura automatizada de carpetas - RFP 2.1.
+    await Promise.all(PROCESS_DOCUMENT_FOLDERS.map((carpeta) => ensureFolder(`${s3Prefix}/${carpeta}`)));
 
     return reply.code(201).send(process);
   });

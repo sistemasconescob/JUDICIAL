@@ -45,6 +45,17 @@ export function isRadicadoValido(radicado: string): boolean {
   return RADICADO_REGEX.test(radicado.trim());
 }
 
+// Busca un radicado de 23 digitos "suelto" dentro de un texto libre (ej. el
+// asunto o cuerpo de un correo entrante) - RFP 2.1: permite aperturar el
+// proceso automaticamente cuando el cliente ya escribe su radicado al pedir
+// el servicio, sin pasar por el formulario manual de la Matriz Digital.
+const RADICADO_EN_TEXTO_REGEX = /\b\d{23}\b/;
+
+export function extraerRadicadoDeTexto(texto: string): string | null {
+  const match = texto.match(RADICADO_EN_TEXTO_REGEX);
+  return match ? match[0] : null;
+}
+
 export function parseRadicado(radicadoRaw: string): RadicadoParsed | null {
   const radicado = radicadoRaw.trim();
   if (!isRadicadoValido(radicado)) return null;
