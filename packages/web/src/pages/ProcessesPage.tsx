@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Plus, X, FolderKanban, FileScan, Sparkles } from "lucide-react";
+import { Plus, X, FolderKanban, FileScan, Sparkles, Search, Download, Upload, UserCheck } from "lucide-react";
 import { apiClient } from "../api/client";
 import { EmptyState } from "../components/EmptyState";
+import { useAuth } from "../context/AuthContext";
 
 interface ProcessRow {
   id: string;
@@ -13,6 +14,7 @@ interface ProcessRow {
   cuantia?: string;
   client: { fullName: string };
   despacho?: { nombre: string } | null;
+  owner?: { id: string; fullName: string } | null;
 }
 
 interface ClientOption {
@@ -36,8 +38,19 @@ interface ExtraccionPdf {
   ocrUsado: boolean;
 }
 
+interface ImportResult {
+  id: string;
+  total: number;
+  exitosos: number;
+  fallidos: number;
+  noEncontrados: number;
+  detalle: Array<{ fila: number; radicado: string; estado: string; motivo?: string }>;
+}
+
 // Matriz Digital de Clasificacion - RFP 2.2 (reemplaza el Excel manual).
+// Busqueda, exportacion e importacion masiva inspiradas en ICARUS.
 export function ProcessesPage() {
+  const { user } = useAuth();
   const [processes, setProcesses] = useState<ProcessRow[] | null>(null);
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [despachos, setDespachos] = useState<DespachoOption[]>([]);
@@ -47,12 +60,26 @@ export function ProcessesPage() {
   const [extrayendo, setExtrayendo] = useState(false);
   const [extraccion, setExtraccion] = useState<ExtraccionPdf | null>(null);
 
+  const [busqueda, setBusqueda] = useState("");
+  const [soloMios, setSoloMios] = useState(false);
+  const [exportando, setExportando] = useState(false);
+  const [importando, setImportando] = useState(false);
+  const [resultadoImport, setResultadoImport] = useState<ImportResult | null>(null);
+
   function reload() {
-    apiClient.get("/api/processes").then((res) => setProcesses(res.data));
+    const params: Record<string, string> = {};
+    if (busqueda.trim()) params.q = busqueda.trim();
+    if (soloMios && user) params.ownerId = user.id;
+    apiClient.get("/api/processes", { params }).then((res) => setProcesses(res.data));
   }
 
   useEffect(() => {
-    reload();
+    const timer = setTimeout(reload, 300); // debounce de la busqueda
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busqueda, soloMios]);
+
+  useEffect(() => {
     apiClient.get("/api/clients").then((res) => setClients(res.data));
     apiClient.get("/api/despachos").then((res) => setDespachos(res.data));
   }, []);
@@ -99,6 +126,47 @@ export function ProcessesPage() {
       setError("No se pudo leer el PDF. Verifica que sea un archivo PDF válido.");
     } finally {
       setExtrayendo(false);
+      event.target.value = "";
+    }
+  }
+
+  async function handleExport() {
+    setExportando(true);
+    try {
+      const params: Record<string, string> = {};
+      if (busqueda.trim()) params.q = busqueda.trim();
+      if (soloMios && user) params.ownerId = user.id;
+      const res = await apiClient.get("/api/processes/export.xlsx", { params, responseType: "blob" });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `matriz-digital-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } finally {
+      setExportando(false);
+    }
+  }
+
+  async function handleImportChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setImportando(true);
+    setResultadoImport(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const { data } = await apiClient.post<ImportResult>("/api/processes/import", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setResultadoImport(data);
+      reload();
+    } catch (err: any) {
+      setError(err?.response?.data?.error ?? "No se pudo importar el archivo.");
+    } finally {
+      setImportando(false);
       event.target.value = "";
     }
   }
@@ -206,13 +274,59 @@ export function ProcessesPage() {
         </div>
       )}
 
+      {resultadoImport && (
+        <div className="card info-banner" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <strong>Resultado de la carga masiva</strong>
+          <span>
+            {resultadoImport.exitosos} exitosos · {resultadoImport.fallidos} fallidos · {resultadoImport.noEncontrados} no
+            encontrados (de {resultadoImport.total} filas)
+          </span>
+          {resultadoImport.detalle.filter((d) => d.estado !== "exitoso").length > 0 && (
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5 }}>
+              {resultadoImport.detalle
+                .filter((d) => d.estado !== "exitoso")
+                .slice(0, 15)
+                .map((d) => (
+                  <li key={d.fila}>
+                    Fila {d.fila} ({d.radicado || "sin radicado"}): {d.motivo}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <div className="card" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+        <div className="input-icon-wrap" style={{ flex: 1, minWidth: 220 }}>
+          <Search />
+          <input
+            placeholder="Buscar por radicado, cliente, cédula, ciudad o despacho..."
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+          />
+        </div>
+        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text-secondary)" }}>
+          <input type="checkbox" checked={soloMios} onChange={(e) => setSoloMios(e.target.checked)} style={{ width: "auto" }} />
+          Solo mis procesos
+        </label>
+        <button className="btn secondary" onClick={handleExport} disabled={exportando}>
+          {exportando ? <span className="spinner" /> : <Download size={14} />}
+          Exportar Excel
+        </button>
+        <label htmlFor="import-excel-input" className="btn secondary" style={{ cursor: "pointer", display: "inline-flex" }}>
+          {importando ? <span className="spinner" /> : <Upload size={14} />}
+          {importando ? "Importando..." : "Importar Excel"}
+        </label>
+        <input id="import-excel-input" type="file" accept=".xlsx" hidden onChange={handleImportChange} />
+      </div>
+
       <div className="card">
         {processes === null ? (
           <div className="loading-shell" style={{ minHeight: 120 }}>
             <span className="spinner" /> Cargando...
           </div>
         ) : processes.length === 0 ? (
-          <EmptyState icon={FolderKanban} title="Aún no hay procesos" hint="Registra el primer radicado para empezar a reemplazar el Excel manual." />
+          <EmptyState icon={FolderKanban} title="Sin resultados" hint="Ajusta la búsqueda o registra el primer proceso." />
         ) : (
           <div className="table-wrap">
             <table>
@@ -223,6 +337,7 @@ export function ProcessesPage() {
                   <th>Ciudad</th>
                   <th>Despacho</th>
                   <th>Etapa</th>
+                  <th>Asignado a</th>
                   <th>Estado</th>
                 </tr>
               </thead>
@@ -237,6 +352,15 @@ export function ProcessesPage() {
                     <td>{p.despacho?.nombre ?? "—"}</td>
                     <td>
                       <span className="badge etapa">{p.etapaProcesal}</span>
+                    </td>
+                    <td>
+                      {p.owner ? (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                          <UserCheck size={13} style={{ color: "var(--text-muted)" }} /> {p.owner.fullName}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td>
                       <span className={`badge ${p.activo ? "activo" : "inactivo"}`}>{p.activo ? "Activo" : "Inactivo"}</span>

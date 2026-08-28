@@ -56,6 +56,11 @@ export const env = {
   },
 
   inactividadDias: Number(process.env.INACTIVIDAD_DIAS ?? 30),
+
+  // Reporte diario resumen (ICARUS: "reporte de las 7 a.m.").
+  digest: {
+    cron: process.env.RESUMEN_DIARIO_CRON ?? "0 7 * * *",
+  },
 };
 
 export function tieneCredencialesIMAP(): boolean {

@@ -4,6 +4,7 @@ export const QUEUE_NAMES = {
   ALERTAS: "motor-alertas",
   IMPULSO: "impulso-procesal",
   SIIGO_SYNC: "siigo-sync",
+  DIGEST: "resumen-diario",
 } as const;
 
 export interface ScrapingJobData {

@@ -1,5 +1,5 @@
 import { NavLink, Outlet, Navigate, useLocation } from "react-router-dom";
-import { LayoutDashboard, FolderKanban, Users, Landmark, BellRing, Wallet, Scale, LogOut } from "lucide-react";
+import { LayoutDashboard, FolderKanban, Users, Landmark, BellRing, Wallet, Scale, LogOut, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { PushToggle } from "./PushToggle";
 
@@ -10,6 +10,7 @@ const LINKS = [
   { to: "/fideicomisos", label: "Fideicomisos", icon: Landmark },
   { to: "/alertas", label: "Alertas", icon: BellRing },
   { to: "/siigo", label: "SIIGO", icon: Wallet },
+  { to: "/usuarios", label: "Usuarios", icon: ShieldCheck, adminOnly: true },
 ];
 
 const ROLE_LABELS: Record<string, string> = {
@@ -57,7 +58,7 @@ export function Layout() {
         </div>
 
         <nav className="nav-group">
-          {LINKS.map((link) => {
+          {LINKS.filter((link) => !link.adminOnly || user.role === "ADMIN").map((link) => {
             const Icon = link.icon;
             return (
               <NavLink key={link.to} to={link.to} end={link.to === "/"} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>

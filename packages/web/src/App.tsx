@@ -10,6 +10,7 @@ import { ProcessDetailPage } from "./pages/ProcessDetailPage";
 import { FideicomisosPage } from "./pages/FideicomisosPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { SiigoPage } from "./pages/SiigoPage";
+import { UsersPage } from "./pages/UsersPage";
 
 export function App() {
   return (
@@ -26,6 +27,7 @@ export function App() {
             <Route path="/fideicomisos" element={<FideicomisosPage />} />
             <Route path="/alertas" element={<AlertsPage />} />
             <Route path="/siigo" element={<SiigoPage />} />
+            <Route path="/usuarios" element={<UsersPage />} />
           </Route>
         </Routes>
       </AuthProvider>

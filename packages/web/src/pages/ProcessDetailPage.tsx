@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
-import { RefreshCw, FileCheck2, ScrollText, FileStack, BellRing, Send, UploadCloud, Download } from "lucide-react";
+import { RefreshCw, FileCheck2, ScrollText, FileStack, BellRing, Send, UploadCloud, Download, Camera, UserCheck } from "lucide-react";
 import { apiClient } from "../api/client";
 import { EmptyState } from "../components/EmptyState";
 
@@ -12,10 +12,17 @@ interface ProcessDetail {
   activo: boolean;
   client: { fullName: string };
   despacho?: { nombre: string; correo?: string } | null;
+  owner?: { id: string; fullName: string } | null;
   events: Array<{ id: string; fecha: string; descripcion: string; fuente: string }>;
   documents: Array<{ id: string; tipo: string; fileName: string }>;
   alerts: Array<{ id: string; tipo: string; canal: string; estado: string; createdAt: string }>;
   impulsos: Array<{ id: string; estado: string; createdAt: string; asunto?: string }>;
+  evidencias: Array<{ id: string; fuente: string; capturedAt: string }>;
+}
+
+interface UserOption {
+  id: string;
+  fullName: string;
 }
 
 function statusToneClass(estado: string): string {
@@ -31,6 +38,7 @@ export function ProcessDetailPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [scrapeLoading, setScrapeLoading] = useState(false);
   const [impulsoLoading, setImpulsoLoading] = useState(false);
+  const [users, setUsers] = useState<UserOption[]>([]);
 
   function reload(): Promise<ProcessDetail> {
     return apiClient.get(`/api/processes/${id}`).then((res) => {
@@ -41,7 +49,13 @@ export function ProcessDetailPage() {
 
   useEffect(() => {
     reload();
+    apiClient.get("/api/users").then((res) => setUsers(res.data));
   }, [id]);
+
+  async function handleAssign(ownerId: string) {
+    await apiClient.patch(`/api/processes/${id}`, { ownerId: ownerId || null });
+    reload();
+  }
 
   // El trabajo real corre en el worker (BullMQ), no en esta peticion HTTP, asi
   // que refrescamos el detalle varias veces hasta que aparezca el resultado o
@@ -113,7 +127,7 @@ export function ProcessDetailPage() {
     reload();
   }
 
-  async function handleDownload(kind: "documents" | "impulsos", itemId: string) {
+  async function handleDownload(kind: "documents" | "impulsos" | "processes/evidencias", itemId: string) {
     const { data } = await apiClient.get(`/api/${kind}/${itemId}/download-url`);
     window.open(data.url, "_blank", "noopener,noreferrer");
   }
@@ -173,6 +187,22 @@ export function ProcessDetailPage() {
           <div className="k">Estado</div>
           <div className="v">
             <span className={`badge ${process.activo ? "activo" : "inactivo"}`}>{process.activo ? "Activo" : "Inactivo"}</span>
+          </div>
+        </div>
+        <div className="item">
+          <div className="k">
+            <UserCheck size={11} style={{ verticalAlign: -1, marginRight: 3 }} />
+            Asignado a
+          </div>
+          <div className="v">
+            <select value={process.owner?.id ?? ""} onChange={(e) => handleAssign(e.target.value)} style={{ fontSize: 13.5, padding: "4px 8px" }}>
+              <option value="">Sin asignar</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.fullName}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </div>
@@ -337,6 +367,33 @@ export function ProcessDetailPage() {
               </tbody>
             </table>
           </div>
+        )}
+      </div>
+
+      <div className="card">
+        <h3>
+          <Camera size={16} style={{ verticalAlign: -3, marginRight: 8 }} />
+          Evidencia del scraping
+        </h3>
+        <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: -8, marginBottom: 14 }}>
+          Pantallazo del portal judicial capturado en cada consulta, como respaldo si se necesita probar el estado
+          del proceso en una fecha determinada.
+        </p>
+        {process.evidencias.length === 0 ? (
+          <EmptyState icon={Camera} title="Sin evidencia capturada todavía" hint="Se genera automáticamente cada vez que corre el scraping." />
+        ) : (
+          <ul className="doc-list">
+            {process.evidencias.map((e) => (
+              <li key={e.id}>
+                <Camera />
+                <span className="badge etapa">{e.fuente}</span>
+                <span style={{ flex: 1 }}>{new Date(e.capturedAt).toLocaleString("es-CO")}</span>
+                <button className="btn secondary" style={{ padding: "5px 12px" }} onClick={() => handleDownload("processes/evidencias", e.id)}>
+                  <Download size={14} /> Ver
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>

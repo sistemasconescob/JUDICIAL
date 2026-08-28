@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import { env } from "../../env.js";
-import type { ActuacionCapturada, PortalAdapter } from "../types.js";
+import type { ActuacionCapturada, PortalAdapter, ResultadoConsulta } from "../types.js";
 
 // Adaptador para la "Consulta de Procesos Nacional Unificada" de la Rama
 // Judicial (portal publico, consulta por numero de radicacion, sin login).
@@ -17,7 +17,7 @@ export const consultaUnificadaAdapter: PortalAdapter = {
   nombre: "Consulta de Procesos Nacional Unificada",
   fuente: "CONSULTA_UNIFICADA",
 
-  async consultar(radicado: string): Promise<ActuacionCapturada[]> {
+  async consultar(radicado: string): Promise<ResultadoConsulta> {
     const browser = await chromium.launch({ headless: true });
     try {
       const page = await browser.newPage();
@@ -37,6 +37,10 @@ export const consultaUnificadaAdapter: PortalAdapter = {
         .waitFor({ timeout: 20000 })
         .catch(() => undefined);
 
+      // Evidencia del estado del portal en el momento de la consulta -
+      // inspirado en ICARUS ("prueba sumaria en una eventual accion de nulidad").
+      const capturaPantalla = await page.screenshot({ fullPage: true }).catch(() => undefined);
+
       const filas = await page.locator("table tbody tr").all();
       const actuaciones: ActuacionCapturada[] = [];
 
@@ -53,7 +57,7 @@ export const consultaUnificadaAdapter: PortalAdapter = {
         actuaciones.push({ fecha: new Date(anio, mes - 1, dia), descripcion });
       }
 
-      return actuaciones;
+      return { actuaciones, capturaPantalla };
     } finally {
       await browser.close();
     }

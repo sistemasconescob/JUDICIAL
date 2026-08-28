@@ -144,9 +144,52 @@ model Process {
   documents ProcessDocument[]
   alerts    Alert[]
   impulsos  ImpulsoDraft[]
+  evidencias ScrapingEvidence[]
 
   @@index([despachoId])
   @@index([activo])
+  @@index([ownerId])
+}
+
+// Pantallazo del portal judicial capturado en cada corrida de scraping, como
+// respaldo/evidencia del estado del proceso en esa fecha (inspirado en
+// ICARUS: "prueba sumaria en una eventual accion de nulidad").
+model ScrapingEvidence {
+  id         String       @id @default(uuid())
+  processId  String
+  process    Process      @relation(fields: [processId], references: [id])
+  s3Key      String
+  fuente     FuentePortal
+  capturedAt DateTime     @default(now())
+
+  @@index([processId])
+}
+
+// Historial de cargas masivas de procesos por Excel - inspirado en ICARUS:
+// registro de procesos exitosos, fallidos o no encontrados en cada carga.
+model ImportLog {
+  id            String   @id @default(uuid())
+  fileName      String
+  total         Int
+  exitosos      Int
+  fallidos      Int
+  noEncontrados Int
+  detalle       Json
+  createdById   String?
+  createdAt     DateTime @default(now())
+}
+
+// Resumen diario de actividad (estilo ICARUS: reporte de las 7 a.m.) en vez
+// de solo alertas puntuales por evento.
+model DailyDigest {
+  id                String   @id @default(uuid())
+  fecha             DateTime @default(now())
+  actuacionesNuevas Int
+  alertasNuevas     Int
+  procesosQuietos   Int
+  scrapingFallidos  Int
+  resumenTexto      String   @db.Text
+  enviadoEmail      Boolean  @default(false)
 }
 
 model ProcessEvent {

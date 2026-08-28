@@ -1,5 +1,5 @@
 import { env } from "../../env.js";
-import type { ActuacionCapturada, PortalAdapter } from "../types.js";
+import type { PortalAdapter, ResultadoConsulta } from "../types.js";
 
 // Adaptadores pendientes de activacion - RFP 2.3.
 //
@@ -25,10 +25,10 @@ function stubAdapter(
   return {
     nombre,
     fuente,
-    async consultar(radicado: string): Promise<ActuacionCapturada[]> {
+    async consultar(radicado: string): Promise<ResultadoConsulta> {
       if (!tieneCredenciales()) {
         console.warn(`[scraping] ${nombre}: omitido para radicado ${radicado} (credenciales no configuradas, adaptador pendiente de implementar).`);
-        return [];
+        return { actuaciones: [] };
       }
       throw new Error(
         `[scraping] ${nombre}: credenciales configuradas pero el adaptador RPA todavia no esta implementado. Ver TODO en stubs.ts.`,

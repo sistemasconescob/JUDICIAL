@@ -17,6 +17,8 @@ import impulsoRoutes from "./routes/impulsos.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import siigoRoutes from "./routes/siigo.js";
 import pushRoutes from "./routes/push.js";
+import userRoutes from "./routes/users.js";
+import digestRoutes from "./routes/digests.js";
 
 async function main() {
   const fastify = Fastify({
@@ -41,6 +43,8 @@ async function main() {
   await fastify.register(dashboardRoutes);
   await fastify.register(siigoRoutes);
   await fastify.register(pushRoutes);
+  await fastify.register(userRoutes);
+  await fastify.register(digestRoutes);
 
   fastify.get("/health", async () => ({ status: "ok" }));
 
