@@ -82,6 +82,7 @@ model User {
 
   processesOwned Process[] @relation("ProcessOwner")
   pushSubscriptions PushSubscription[]
+  timeEntries    TimeEntry[]
 }
 
 model PushSubscription {
@@ -302,4 +303,27 @@ model IntegrationCredential {
   data      Json     // forma libre por proveedor, ej. {username, accessKey, partnerId}
   updatedAt DateTime @updatedAt
   updatedBy String?
+}
+
+// Control de tiempo de uso por usuario: cuanto tiempo pasa cada abogado o
+// asistente logueado, gestionando un proceso en particular o navegando cada
+// seccion de la app. Se acumula por "pulsos" (heartbeats) que el frontend
+// envia solo mientras la pestana esta visible y con foco, asi que se
+// "pausa" solo con cambiar de ventana/pestana o cerrarla, y se retoma solo
+// con volver, sin necesidad de un mecanismo explicito de pausa/reanudar.
+// Visible unicamente para Administrador.
+model TimeEntry {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  fecha     DateTime // dia (medianoche UTC), para agrupar por fecha
+  ruta      String   // seccion de la app, ej. "/procesos", "/procesos/:id"
+  rutaLabel String   // nombre legible, ej. "Matriz Digital"
+  processId String   @default("") // si aplica (viendo un proceso puntual)
+  segundos  Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, fecha, ruta, processId])
+  @@index([userId])
+  @@index([fecha])
 }

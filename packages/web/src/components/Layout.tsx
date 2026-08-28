@@ -1,7 +1,8 @@
 import { NavLink, Outlet, Navigate, useLocation } from "react-router-dom";
-import { LayoutDashboard, FolderKanban, Users, Landmark, BellRing, Wallet, Scale, LogOut, ShieldCheck } from "lucide-react";
+import { LayoutDashboard, FolderKanban, Users, Landmark, BellRing, Wallet, Scale, LogOut, ShieldCheck, Timer } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { PushToggle } from "./PushToggle";
+import { useTimeTracking } from "../lib/timeTracking";
 
 const LINKS = [
   { to: "/", label: "Tablero General", icon: LayoutDashboard },
@@ -11,6 +12,7 @@ const LINKS = [
   { to: "/alertas", label: "Alertas", icon: BellRing },
   { to: "/siigo", label: "SIIGO", icon: Wallet },
   { to: "/usuarios", label: "Usuarios", icon: ShieldCheck, adminOnly: true },
+  { to: "/tiempos", label: "Tiempo de uso", icon: Timer, adminOnly: true },
 ];
 
 const ROLE_LABELS: Record<string, string> = {
@@ -31,6 +33,7 @@ function initials(name: string): string {
 export function Layout() {
   const { user, loading, logout } = useAuth();
   const location = useLocation();
+  useTimeTracking(Boolean(user));
 
   if (loading) {
     return (

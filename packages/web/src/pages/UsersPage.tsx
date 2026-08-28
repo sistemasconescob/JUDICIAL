@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Plus, X, Users as UsersIcon } from "lucide-react";
 import { apiClient } from "../api/client";
 import { EmptyState } from "../components/EmptyState";
+import { useAuth } from "../context/AuthContext";
 
 interface UserRow {
   id: string;
@@ -20,6 +21,8 @@ const ROLE_LABELS: Record<string, string> = {
 // Jerarquias de usuarios - inspirado en ICARUS (apoderados, supervisores,
 // coordinadores con permisos diferenciados). Solo Administrador.
 export function UsersPage() {
+  const { user: currentUser } = useAuth();
+  const esAdmin = currentUser?.role === "ADMIN";
   const [users, setUsers] = useState<UserRow[] | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ fullName: "", email: "", password: "", role: "ABOGADO" as UserRow["role"] });
@@ -57,13 +60,15 @@ export function UsersPage() {
           <h2>Usuarios</h2>
           <p className="subtitle">Abogados, supervisores y asistentes con roles diferenciados.</p>
         </div>
-        <button className="btn" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? <X /> : <Plus />}
-          {showForm ? "Cancelar" : "Nuevo usuario"}
-        </button>
+        {esAdmin && (
+          <button className="btn" onClick={() => setShowForm((v) => !v)}>
+            {showForm ? <X /> : <Plus />}
+            {showForm ? "Cancelar" : "Nuevo usuario"}
+          </button>
+        )}
       </div>
 
-      {showForm && (
+      {showForm && esAdmin && (
         <form className="card form-grid" onSubmit={handleSubmit}>
           <label>
             Nombre completo
@@ -121,9 +126,11 @@ export function UsersPage() {
                       <span className="badge etapa">{ROLE_LABELS[u.role] ?? u.role}</span>
                     </td>
                     <td>
-                      <button className="btn secondary" style={{ padding: "5px 12px" }} onClick={() => toggleActive(u)}>
-                        Desactivar
-                      </button>
+                      {esAdmin && (
+                        <button className="btn secondary" style={{ padding: "5px 12px" }} onClick={() => toggleActive(u)}>
+                          Desactivar
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
