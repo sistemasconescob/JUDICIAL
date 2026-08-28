@@ -33,6 +33,7 @@ interface ExtraccionPdf {
   despachoNombre: string | null;
   despachoNombreDetectado: string | null;
   textoDetectado: boolean;
+  ocrUsado: boolean;
 }
 
 // Matriz Digital de Clasificacion - RFP 2.2 (reemplaza el Excel manual).
@@ -129,14 +130,15 @@ export function ProcessesPage() {
           <input id="pdf-extract-input" type="file" accept="application/pdf" hidden onChange={handlePdfChange} />
           <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8 }}>
             Sube el auto o la demanda en PDF y el sistema intenta rellenar el radicado, la cuantía y el despacho solos.
-            Solo funciona si el PDF tiene texto (no es una imagen escaneada) — revisa siempre los datos antes de guardar.
+            Si el PDF es un escaneo (imagen), lo lee con reconocimiento óptico (OCR) automáticamente — tarda un poco
+            más y conviene revisar los datos con más cuidado.
           </p>
 
           {extraccion && (
             <div className="info-banner" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <strong>
                 <Sparkles size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
-                Datos detectados en el PDF
+                Datos detectados en el PDF {extraccion.ocrUsado && "(vía OCR)"}
               </strong>
               <span>Radicado: {extraccion.radicado ?? "no detectado"}</span>
               <span>Cuantía: {extraccion.cuantia ? `$${extraccion.cuantia.toLocaleString("es-CO")}` : "no detectada"}</span>
@@ -148,9 +150,16 @@ export function ProcessesPage() {
                     ? `"${extraccion.despachoNombreDetectado}" (no coincide con ningún despacho registrado, agrégalo si hace falta)`
                     : "no detectado"}
               </span>
+              {extraccion.ocrUsado && (
+                <span style={{ color: "var(--warning-fg)" }}>
+                  Este PDF era un escaneo; el texto se leyó por OCR y puede tener errores — verifica los datos con
+                  cuidado antes de guardar.
+                </span>
+              )}
               {!extraccion.textoDetectado && (
                 <span style={{ color: "var(--warning-fg)" }}>
-                  Este PDF parece ser una imagen escaneada; no se pudo leer texto.
+                  No se pudo leer ningún texto en este PDF, ni siquiera con OCR (puede tener muy baja calidad o estar
+                  en blanco).
                 </span>
               )}
             </div>

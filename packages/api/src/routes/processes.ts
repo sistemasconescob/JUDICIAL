@@ -47,9 +47,9 @@ export default async function processRoutes(fastify: FastifyInstance) {
 
   // Extraccion automatica de datos desde un PDF adjunto (radicado, cuantia,
   // despacho) para pre-llenar el formulario de "Nuevo proceso" - RFP 2.2.
-  // Solo funciona con PDFs con texto seleccionable (generados digitalmente);
-  // uno que sea puramente una imagen escaneada no trae texto (requeriria
-  // OCR, no incluido). Nunca crea nada por si solo: el abogado revisa y
+  // Primero intenta el texto embebido (PDFs generados digitalmente); si el
+  // PDF es una imagen escaneada, cae automaticamente a OCR (Tesseract) sobre
+  // las primeras paginas. Nunca crea nada por si solo: el abogado revisa y
   // confirma los datos sugeridos antes de guardar el proceso.
   fastify.post("/api/processes/extract-pdf", async (request, reply) => {
     const file = await request.file();
@@ -60,13 +60,14 @@ export default async function processRoutes(fastify: FastifyInstance) {
 
     const buffer = await file.toBuffer();
     let texto: string;
+    let ocrUsado: boolean;
     try {
-      texto = await extraerTextoPdf(buffer);
+      ({ texto, ocrUsado } = await extraerTextoPdf(buffer));
     } catch (err) {
       return reply.code(422).send({ error: `No se pudo leer el PDF: ${err instanceof Error ? err.message : String(err)}` });
     }
 
-    const campos = extraerCamposDeTexto(texto);
+    const campos = extraerCamposDeTexto(texto, ocrUsado);
     const info = campos.radicado ? parseRadicado(campos.radicado) : null;
 
     let despachoId: string | null = null;
@@ -89,6 +90,7 @@ export default async function processRoutes(fastify: FastifyInstance) {
       despachoNombre,
       despachoNombreDetectado: campos.despachoNombreDetectado,
       textoDetectado: campos.textoDetectado,
+      ocrUsado: campos.ocrUsado,
     });
   });
 
