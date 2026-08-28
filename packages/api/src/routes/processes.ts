@@ -9,6 +9,7 @@ import {
   PROCESS_DOCUMENT_FOLDERS,
 } from "@judicial/shared";
 import { scrapingQueue } from "../lib/queues.js";
+import { extraerTextoPdf, extraerCamposDeTexto } from "../lib/pdfExtract.js";
 
 export default async function processRoutes(fastify: FastifyInstance) {
   fastify.addHook("preHandler", fastify.authenticate);
@@ -42,6 +43,53 @@ export default async function processRoutes(fastify: FastifyInstance) {
     });
     if (!process) return reply.code(404).send({ error: "Proceso no encontrado" });
     return process;
+  });
+
+  // Extraccion automatica de datos desde un PDF adjunto (radicado, cuantia,
+  // despacho) para pre-llenar el formulario de "Nuevo proceso" - RFP 2.2.
+  // Solo funciona con PDFs con texto seleccionable (generados digitalmente);
+  // uno que sea puramente una imagen escaneada no trae texto (requeriria
+  // OCR, no incluido). Nunca crea nada por si solo: el abogado revisa y
+  // confirma los datos sugeridos antes de guardar el proceso.
+  fastify.post("/api/processes/extract-pdf", async (request, reply) => {
+    const file = await request.file();
+    if (!file) return reply.code(400).send({ error: "Archivo PDF requerido" });
+    if (file.mimetype !== "application/pdf") {
+      return reply.code(400).send({ error: "El archivo debe ser un PDF" });
+    }
+
+    const buffer = await file.toBuffer();
+    let texto: string;
+    try {
+      texto = await extraerTextoPdf(buffer);
+    } catch (err) {
+      return reply.code(422).send({ error: `No se pudo leer el PDF: ${err instanceof Error ? err.message : String(err)}` });
+    }
+
+    const campos = extraerCamposDeTexto(texto);
+    const info = campos.radicado ? parseRadicado(campos.radicado) : null;
+
+    let despachoId: string | null = null;
+    let despachoNombre: string | null = null;
+    if (campos.despachoNombreDetectado) {
+      const despachoCoincidente = await prisma.despacho.findFirst({
+        where: { nombre: { contains: campos.despachoNombreDetectado.slice(0, 40), mode: "insensitive" } },
+      });
+      if (despachoCoincidente) {
+        despachoId = despachoCoincidente.id;
+        despachoNombre = despachoCoincidente.nombre;
+      }
+    }
+
+    return reply.send({
+      radicado: campos.radicado,
+      ciudad: info?.ciudad ?? null,
+      cuantia: campos.cuantia,
+      despachoId,
+      despachoNombre,
+      despachoNombreDetectado: campos.despachoNombreDetectado,
+      textoDetectado: campos.textoDetectado,
+    });
   });
 
   fastify.post("/api/processes", async (request, reply) => {
