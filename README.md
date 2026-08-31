@@ -6,7 +6,7 @@ Construida como implementación del RFP "Plataforma Web de Gestión Documental, 
 
 ## Arquitectura
 
-Monorepo Node.js/TypeScript con npm workspaces:
+Monorepo Node.js/TypeScript con npm workspaces
 
 ```
 packages/
